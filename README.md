@@ -25,7 +25,7 @@ design, measurement, and public claims.
 - AMD GPU porting plan: [`docs/porting_milvus_gpu_to_amd.tex`](docs/porting_milvus_gpu_to_amd.tex)
 - Runbook PDF (if compiled locally): [`docs/ANN_Testing_Framework (1).pdf`](docs/ANN_Testing_Framework%20(1).pdf)
 - Quickstart (copy-paste): [`docs/QUICKSTART.md`](docs/QUICKSTART.md)
-- **LLM CUDA→HIP PoC:** [`docs/llm_cuda_only_candidates.md`](docs/llm_cuda_only_candidates.md) (ranked list), [`docs/porting_exllamav3_hip.md`](docs/porting_exllamav3_hip.md) (Layers 0–4), [`docs/llm_exllama_stakeholder_onepager.md`](docs/llm_exllama_stakeholder_onepager.md)
+- **LLM CUDA→HIP PoC:** [`docs/llm_cuda_only_candidates.md`](docs/llm_cuda_only_candidates.md) (ranked list), [`docs/porting_exllamav3_hip.md`](docs/porting_exllamav3_hip.md) (Layers 0–4), [`docs/llm_exllama_stakeholder_onepager.md`](docs/llm_exllama_stakeholder_onepager.md), slides: [`docs/porting_exllamav3_hip_slides.tex`](docs/porting_exllamav3_hip_slides.tex)
 - ExLlamaV3 lab scripts: `scripts/llm_exllama/`; results: `results/llm_exllama/`
 
 ## Quick start

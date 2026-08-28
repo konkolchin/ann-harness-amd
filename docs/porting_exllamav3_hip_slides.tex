@@ -1,0 +1,348 @@
+% Compile on Overleaf: pdfLaTeX (or LuaLaTeX).
+% PoC pitch: CUDA-only LLM inference → HIP, ExLlamaV3 on gfx1100.
+% Style match: docs/porting_milvus_amd_slides.tex (Madrid + whale).
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{whale}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamerfont{title}{size=\Large\bfseries}
+\setbeamerfont{frametitle}{size=\large\bfseries}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+
+\title{CUDA$\rightarrow$HIP LLM Inference PoC}
+\subtitle{ExLlamaV3 on RX~7900~XTX (\texttt{gfx1100}) --- layered like Milvus}
+\author{Konstantin Kolchin (lead)\\[0.2em]
+{\small Team: dashboard, peer benches, parallel AI-assisted experiments}}
+\date{August 2026}
+
+\begin{document}
+
+%----- 1 -----
+\begin{frame}
+  \titlepage
+  \vspace{0.3em}
+  \begin{center}
+    \small
+    \textbf{PoC} --- not a TensorRT-LLM rewrite.\\[0.35em]
+    Harness: \texttt{ann-harness-amd} (\texttt{docs/}, \texttt{scripts/llm\_exllama/}).\\
+    Same lab host as Milvus: \textbf{amd-rx7900xtx}.
+  \end{center}
+\end{frame}
+
+%----- 2 -----
+\begin{frame}{Goal}
+  \begin{block}{Project objective}
+    Prove a \textbf{feasible} CUDA$\rightarrow$HIP port for a
+    \textbf{CUDA-only} local LLM inference stack that AMD lacks today,
+    using the same \textbf{layered pass/fail} discipline as the Milvus GPU PoC.
+  \end{block}
+
+  \vspace{0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{In scope}
+      \begin{itemize}
+        \item Open inference engines / kernel libs
+        \item GPU path = CUDA (+ custom kernels)
+        \item \textbf{No} first-class HIP/ROCm product
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Out of scope (already ROCm)}
+      \begin{itemize}
+        \item vLLM, SGLang
+        \item llama.cpp / Ollama
+        \item HF TGI, MLC-LLM
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.5em}
+  \begin{exampleblock}{One-liner for management}
+    TRT-LLM = demand leader but \textbf{non-portable};
+    ExLlamaV3 = \textbf{feasible} PoC;
+    vLLM already covers AMD \textbf{serving}.
+  \end{exampleblock}
+\end{frame}
+
+%----- 3 -----
+\begin{frame}{Team roles (PoC)}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \textbf{Lead (Konstantin)}
+      \begin{itemize}
+        \item Target selection \& architecture
+        \item HIP port Layers 0--3 (kernels / build)
+        \item Lab gates on \texttt{gfx1100}
+        \item Own public claims \& PRs
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Team support}
+      \begin{itemize}
+        \item Results \textbf{dashboard} rows
+        \item Peer CUDA benches (RTX~4080)
+        \item Parallel spikes with other
+              AI coding assistants
+              (drafts / inventory ---
+              lead reviews merges)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.7em}
+  \begin{block}{Ownership}
+    Engineers own design, measurement, and claims.\\
+    AI assistants accelerate drafts and lab scripts --- same model as Milvus PoC.
+  \end{block}
+\end{frame}
+
+%----- 4 -----
+\begin{frame}{CUDA-only LLM inference --- adoption ranking}
+  \footnotesize
+  \textbf{Stars = customer-demand score (1--5)}, not GitHub stars.\\
+  Enterprise serving + local NVIDIA power users. Descending adoption.
+
+  \vspace{0.35em}
+  \begin{center}
+  \begin{tabular}{@{}c l c p{5.6cm}@{}}
+    \toprule
+    \# & Project & Demand & HIP note \\
+    \midrule
+    1 & TensorRT-LLM     & $\bigstar\bigstar\bigstar\bigstar\bigstar$ & CUDA+TRT only; worst full port \\
+    2 & FlashInfer       & $\bigstar\bigstar\bigstar\bigstar$ & Kernel lib; high leverage spike \\
+    3 & \textbf{ExLlamaV3} & $\bigstar\bigstar\bigstar\bigstar$ & \textbf{Chosen PoC} --- open kernels \\
+    4 & Marlin (GPTQ/AWQ)& $\bigstar\bigstar\bigstar\bigstar$ & INT4 kernels in serving stacks \\
+    5 & LightLLM         & $\bigstar\bigstar\bigstar$ & Triton/CUDA; less Western pull \\
+    6 & DeepSpeed-MII    & $\bigstar\bigstar\bigstar$ & Overlaps ROCm vLLM customers \\
+    7 & FasterTransformer& $\bigstar\bigstar$ & Legacy / frozen deploys \\
+    8 & Aphrodite        & $\bigstar\bigstar$ & Niche vLLM fork \\
+    9 & TabbyAPI / EXL   & $\bigstar\bigstar\bigstar$ & Thin server --- after ExLlama \\
+   10 & bitsandbytes     & $\bigstar\bigstar\bigstar\bigstar$ & Quant ops lib, not full engine \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.3em}
+  {\scriptsize Full table: \texttt{docs/llm\_cuda\_only\_candidates.md} in \texttt{ann-harness-amd}.}
+\end{frame}
+
+%----- 5 -----
+\begin{frame}{Why not TensorRT-LLM first?}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Highest demand}
+        Default enterprise NVIDIA
+        peak-throughput stack\\
+        (Triton / NIM adjacent).
+      \end{block}
+      \vspace{0.4em}
+      \textbf{But:}
+      \begin{itemize}
+        \item Proprietary \textbf{TensorRT}
+              graph compiler
+        \item SM-specific engines
+        \item Not ``HIPIFY a few \texttt{.cu}''
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Strategic non-goal}
+        Full TRT-LLM $\rightarrow$ HIP rewrite
+        is a multi-year product, not a PoC.
+      \end{alertblock}
+      \vspace{0.4em}
+      AMD customers already get
+      production serving via\\
+      \textbf{vLLM / SGLang on ROCm}.
+    \end{column}
+  \end{columns}
+
+  \vspace{0.6em}
+  \centering
+  {\large Demand leader $\neq$ best first port.}
+\end{frame}
+
+%----- 6 -----
+\begin{frame}{Why ExLlamaV3}
+  \begin{enumerate}
+    \item \textbf{Clear AMD gap:} fastest local EXL2/EXL3 path on consumer NVIDIA
+          (text-gen-webui / TabbyAPI) --- ROCm listed as \emph{missing} upstream.
+    \item \textbf{Feasible:} open custom CUDA kernels + EXL quant --- HIPIFY +
+          hipBLAS / attention work mirrors Milvus / hipVS.
+    \item \textbf{Complements vLLM:} local low-latency EXL vs continuous-batching
+          serving already covered on ROCm.
+    \item \textbf{Lab fit:} same peer class as Milvus --- RX~7900~XTX vs RTX~4080.
+  \end{enumerate}
+
+  \vspace{0.5em}
+  \begin{exampleblock}{Secondary track (spike, not v1 product)}
+    FlashInfer HIP backends and/or Marlin-on-HIP --- higher upstream leverage,
+    more kernel depth --- after ExLlama gates are green.
+  \end{exampleblock}
+\end{frame}
+
+%----- 7 -----
+\begin{frame}{Layers --- same pattern as Milvus PoC}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Milvus (done)}
+      \begin{enumerate}
+        \item[\textbf{0}] ROCm / host sanity
+        \item[\textbf{1}] hipRAFT / hipVS alone
+        \item[\textbf{2}] Knowhere + HIP
+        \item[\textbf{3}] Sealed Milvus GPU
+        \item[\textbf{4}] Fair QPS / recall
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{ExLlamaV3 (this PoC)}
+      \begin{enumerate}
+        \item[\textbf{0}] ROCm + Torch HIP
+        \item[\textbf{1}] HIPIFY / build ext
+        \item[\textbf{2}] FP16 greedy match
+        \item[\textbf{3}] EXL quant + loader
+        \item[\textbf{4}] Fair tok/s vs 4080
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.55em}
+  \centering
+  \begin{tikzpicture}[
+    font=\scriptsize,
+    box/.style={draw, rounded corners=2pt, align=center,
+                minimum width=1.55cm, minimum height=0.72cm, thick, fill=blue!8},
+    arr/.style={-{Latex}, thick}
+  ]
+    \node[box] (l0) {L0\\ROCm};
+    \node[box, right=0.35cm of l0] (l1) {L1\\build};
+    \node[box, right=0.35cm of l1] (l2) {L2\\correct};
+    \node[box, right=0.35cm of l2] (l3) {L3\\EXL};
+    \node[box, right=0.35cm of l3, fill=gray!15] (l4) {L4\\bench};
+    \draw[arr] (l0) -- (l1);
+    \draw[arr] (l1) -- (l2);
+    \draw[arr] (l2) -- (l3);
+    \draw[arr] (l3) -- (l4);
+  \end{tikzpicture}
+
+  \vspace{0.35em}
+  {\footnotesize v1 focus = Layers \textbf{0--3}; Layer~4 = fair science (dashboard-ready).}
+\end{frame}
+
+%----- 8 -----
+\begin{frame}{Layers 0--3 --- pass criteria}
+  \footnotesize
+  \begin{tabular}{@{}c p{3.2cm} p{7.2cm}@{}}
+    \toprule
+    L & Name & Pass when \\
+    \midrule
+    0 & Host / ROCm
+      & \texttt{gfx1100} visible; PyTorch ROCm matmul; \texttt{hipcc} OK
+        (\texttt{ROCR\_VISIBLE\_DEVICES=0}). \\
+    1 & Build isolation
+      & Fork + inventory \texttt{.cu}; HIP flags / patch;
+        \texttt{exllamav3\_ext} imports (CPU/API smoke). \\
+    2 & Correctness
+      & Tiny 1--3B greedy vs NVIDIA ref (temp~0);
+        token-ID match or bounded logit drift; no NaNs. \\
+    3 & Quant / product
+      & EXL3 (or EXL2) kernels on HIP; VRAM recorded;
+        one loader (TabbyAPI or TGW / \texttt{chat.py}). \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.55em}
+  \begin{block}{Known L1 hotspot (inventory)}
+    $\sim$107 \texttt{.cu} files; hard part is \textbf{PTX MMA} (\texttt{ptx.cuh}),
+    not plain HIPIFY --- same class of work as hipVS kernel bring-up.
+  \end{block}
+\end{frame}
+
+%----- 9 -----
+\begin{frame}{Layer 4 \& non-goals}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \textbf{Layer 4 (fair compare)}
+      \begin{itemize}
+        \item Peer: 7900~XTX vs RTX~4080
+        \item tok/s prefill + decode, TTFT, VRAM
+        \item Quality: match rate / perplexity
+        \item JSON + dashboard rows
+              (\texttt{results/llm\_exllama/})
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{alertblock}{Explicit non-goals (v1)}
+        \begin{itemize}
+          \item TRT-LLM datacenter parity
+          \item FA-3 / FP8 TE day-one
+          \item Instinct-only without
+                \texttt{gfx1100} gate
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.7em}
+  \begin{exampleblock}{Success looks like}
+    Extension generates on 7900~XTX; Layer~2 match vs 4080;
+    EXL path loads with VRAM; Layer~4 table without claiming TRT-LLM speed.
+  \end{exampleblock}
+\end{frame}
+
+%----- 10 -----
+\begin{frame}{Evidence already in harness}
+  \begin{itemize}
+    \item Ranked list:
+          \texttt{docs/llm\_cuda\_only\_candidates.md}
+    \item Layer runbook:
+          \texttt{docs/porting\_exllamav3\_hip.md}
+    \item Stakeholder one-pager:
+          \texttt{docs/llm\_exllama\_stakeholder\_onepager.md}
+    \item Scripts:
+          \texttt{scripts/llm\_exllama/} (L0--L4 + compare)
+    \item First HIP patch:
+          \texttt{patches/exllamav3/0001-hip-gfx1100-build-flags.patch}
+    \item Inventory / paste sheet:
+          \texttt{results/llm\_exllama/}
+  \end{itemize}
+
+  \vspace{0.5em}
+  \begin{block}{Repo}
+    \url{https://github.com/konkolchin/ann-harness-amd}\\
+    {\small Commit line: ExLlamaV3 HIP PoC docs + Layer 0--4 harness.}
+  \end{block}
+\end{frame}
+
+%----- 11 -----
+\begin{frame}{Ask / next}
+  \begin{block}{Ask}
+    Treat ExLlamaV3 HIP as the \textbf{next greenfield CUDA$\rightarrow$HIP PoC}
+    (after Milvus IVF), with consumer \texttt{gfx1100} as the gate ---
+    not a TRT-LLM moonshot.
+  \end{block}
+
+  \vspace{0.45em}
+  \textbf{Immediate next on lab}
+  \begin{enumerate}
+    \item Pull harness; run \texttt{scripts/llm\_exllama/run\_all\_layers.sh}
+    \item Iterate L1 until import/ext smoke (PTX stubs $\rightarrow$ real GEMM)
+    \item L2 tiny-model match; L3 EXL; L4 peer JSON $\rightarrow$ dashboard
+  \end{enumerate}
+
+  \vspace{0.45em}
+  \begin{center}
+    \large
+    Milvus proved the \textbf{method}.\\
+    ExLlamaV3 proves the \textbf{next CUDA-only gap}.
+  \end{center}
+\end{frame}
+
+\end{document}
