@@ -1,0 +1,8 @@
+{
+  "layer": 3,
+  "status": "PENDING_LAB",
+  "model": null,
+  "vram_alloc_gb": null,
+  "decode_tok_s": null,
+  "loader": "examples_chat"
+}

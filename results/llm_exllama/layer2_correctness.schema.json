@@ -1,0 +1,7 @@
+{
+  "layer": 2,
+  "status": "PENDING_LAB",
+  "note": "Fill via layer2_correctness.sh after NVIDIA ref_nvidia_greedy.json exists.",
+  "exact_match_rate": null,
+  "pass": null
+}

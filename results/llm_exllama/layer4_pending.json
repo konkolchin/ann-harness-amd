@@ -1,0 +1,8 @@
+{
+  "layer": 4,
+  "peer_class": "7900XTX_vs_4080",
+  "status": "PENDING_LAB",
+  "amd": "amd_7900xtx.json",
+  "cuda": "cuda_4080.json",
+  "compare_md": "layer4_compare.md"
+}

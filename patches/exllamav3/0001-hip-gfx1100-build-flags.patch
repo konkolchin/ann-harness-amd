@@ -1,0 +1,74 @@
+diff --git a/exllamav3/ext.py b/exllamav3/ext.py
+index 70d4bd9..03c5682 100644
+--- a/exllamav3/ext.py
++++ b/exllamav3/ext.py
+@@ -115,8 +115,21 @@ else:
+     if not windows and (cuda_host_cxx := os.environ.get("CUDAHOSTCXX")):
+         extra_cuda_cflags += ["-ccbin", cuda_host_cxx]
+ 
+-    if torch.version.hip:
++    if getattr(torch.version, "hip", None):
+         extra_cuda_cflags += ["-DHIPBLAS_USE_HIP_HALF"]
++        arch = (
++            os.environ.get("PYTORCH_ROCM_ARCH")
++            or os.environ.get("GPU_TARGETS")
++            or os.environ.get("HIP_ARCHITECTURES")
++            or "gfx1100"
++        )
++        for a in arch.replace(";", ",").split(","):
++            a = a.strip()
++            if a and f"--offload-arch={a}" not in extra_cuda_cflags:
++                extra_cuda_cflags += [f"--offload-arch={a}"]
++        if os.environ.get("EXLLAMA_HIP_ALLOW_UNSUPPORTED", "1") == "1":
++            if "-fhip-allow-unsupported" not in extra_cuda_cflags:
++                extra_cuda_cflags += ["-fhip-allow-unsupported"]
+ 
+     if verbose:
+         extra_cuda_cflags += ["--ptxas-options=-v"]
+diff --git a/setup.py b/setup.py
+index ae33064..39ee1fa 100644
+--- a/setup.py
++++ b/setup.py
+@@ -19,11 +19,17 @@ windows = os.name == "nt"
+ 
+ extra_cflags = []
+ extra_cuda_cflags = [
+-    "-lineinfo", "-O3", "--use_fast_math",
+-    "-Xcudafe", "--diag_suppress=177",
+-    "-Xcudafe", "--diag_suppress=20012",
++    "-O3",
+ ]
+ 
++_is_hip = bool(torch and getattr(torch_version, "hip", None))
++if not _is_hip:
++    extra_cuda_cflags += [
++        "-lineinfo", "--use_fast_math",
++        "-Xcudafe", "--diag_suppress=177",
++        "-Xcudafe", "--diag_suppress=20012",
++    ]
++
+ if windows:
+     # NOMINMAX: windows.h otherwise defines min/max function-like macros that break every
+     # std::min/std::max call site parsed after it (WIN32_LEAN_AND_MEAN does not suppress them).
+@@ -45,8 +51,20 @@ else:
+ if cuda_host_cxx := os.environ.get("CUDAHOSTCXX"):
+     extra_cuda_cflags += ["-ccbin", cuda_host_cxx]
+ 
+-if torch and torch_version.hip:
++if _is_hip:
+     extra_cuda_cflags += ["-DHIPBLAS_USE_HIP_HALF"]
++    arch = (
++        os.environ.get("PYTORCH_ROCM_ARCH")
++        or os.environ.get("GPU_TARGETS")
++        or os.environ.get("HIP_ARCHITECTURES")
++        or "gfx1100"
++    )
++    for a in arch.replace(";", ",").split(","):
++        a = a.strip()
++        if a:
++            extra_cuda_cflags += [f"--offload-arch={a}"]
++    if os.environ.get("EXLLAMA_HIP_ALLOW_UNSUPPORTED", "1") == "1":
++        extra_cuda_cflags += ["-fhip-allow-unsupported"]
+ 
+ extra_compile_args = {
+     "cxx": extra_cflags,

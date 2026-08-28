@@ -13,12 +13,20 @@ Reproducible baseline scripts for ANN testing with ready-to-use vectors (`sift-1
 - `scripts/apply_hipvs_layer15_patches.sh` — apply debug + kIndexGroupSize fix patches to hipVS
 - `scripts/check_ivf_packer_mismatch.sh` — check gtest log for `testPacker mask mismatch` lines
 
+## Built with AI agents
+
+Harness and AMD HIP port work were accelerated with **[Cursor](https://cursor.com)**
+and other AI coding agents used by the team (e.g. Claude). Engineers own
+design, measurement, and public claims.
+
 ## Documentation
 
 - **Benchmarking runbook** (LaTeX): [`docs/ann_framework_runbook.tex`](docs/ann_framework_runbook.tex) — FAISS vs Milvus experiments, VectorDBBench, measured tables
 - AMD GPU porting plan: [`docs/porting_milvus_gpu_to_amd.tex`](docs/porting_milvus_gpu_to_amd.tex)
 - Runbook PDF (if compiled locally): [`docs/ANN_Testing_Framework (1).pdf`](docs/ANN_Testing_Framework%20(1).pdf)
 - Quickstart (copy-paste): [`docs/QUICKSTART.md`](docs/QUICKSTART.md)
+- **LLM CUDA→HIP PoC:** [`docs/llm_cuda_only_candidates.md`](docs/llm_cuda_only_candidates.md) (ranked list), [`docs/porting_exllamav3_hip.md`](docs/porting_exllamav3_hip.md) (Layers 0–4), [`docs/llm_exllama_stakeholder_onepager.md`](docs/llm_exllama_stakeholder_onepager.md)
+- ExLlamaV3 lab scripts: `scripts/llm_exllama/`; results: `results/llm_exllama/`
 
 ## Quick start
 
