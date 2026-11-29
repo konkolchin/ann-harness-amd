@@ -51,3 +51,5 @@ python scripts/investigate_milvus_nprobe.py --uri "http://127.0.0.1:19530"
 - Standalone Milvus needs Docker on a host with **8 GB+ RAM**; use `--uri` from a
   smaller client machine (see `docs/QUICKSTART.md` §7.2).
 - Insert is chunked to avoid gRPC max-message limit.
+
+For questions, write to konkolchin@luxoft.com.
